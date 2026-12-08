@@ -117,7 +117,7 @@ function render(items){
   list.innerHTML=items.map(it=>{
     const p=photoUrl(it.photo);
     const av=p?`<img src="${esc(p)}" alt="" onerror="this.parentNode.textContent='${esc(initials(it.by))}'">`:esc(initials(it.by));
-    const meta=[it.by,it.note].filter(Boolean).join(" ");
+    const meta=[it.by,it.note].filter(Boolean).join(" · ");
     const stats=(it.likes||it.comments)?`<div class="stats">
         ${it.likes?`<span class="stat">${ICON_HEART}${esc(it.likes)}</span>`:""}
         ${it.comments?`<span class="stat">${ICON_COMMENT}${esc(it.comments)}</span>`:""}
