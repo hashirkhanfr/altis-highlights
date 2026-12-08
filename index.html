@@ -19,17 +19,12 @@
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{background:#fff;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
-  .head{display:flex;align-items:center;gap:8px;padding:14px 18px 10px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-  .head:empty{display:none}
-  .head .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
   ul{list-style:none}
-  li{border-top:1px solid var(--line)}
-  li:last-child{border-bottom:1px solid var(--line)}
+  li+li{border-top:1px solid var(--line)}
   a.row{display:flex;align-items:center;gap:16px;padding:14px 18px;text-decoration:none;color:inherit;transition:background .15s}
   a.row:hover{background:var(--hover)}
   a.row:hover .title{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#c9ccd2}
   .avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-weight:600;font-size:15px;color:#fff}
-  .avatar img{width:100%;height:100%;object-fit:cover;display:block}
   .text{flex:1;min-width:0}
   .title{font-size:16px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .meta{font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -49,16 +44,15 @@
 </style>
 </head>
 <body>
-<div class="head" id="head"></div>
 <ul id="list"><li class="msg" style="border:0">Loading…</li></ul>
 
 <script>
 const DEMO = [
-  {channel:"",title:"How to turn early traction into long-term growth",by:"Daniel Kim",note:"posted 1 hour ago",link:"#",likes:"33",comments:"22",photo:""},
-  {channel:"",title:"The biggest mistakes startups make after product-market fit",by:"Melissa Emberson",note:"posted 2 hours ago",link:"#",likes:"12",comments:"22",photo:""},
-  {channel:"",title:"Why Business Growth is your best growth strategy in 2026",by:"Robert Fox",note:"posted 2 hours ago",link:"#",likes:"44",comments:"11",photo:""},
-  {channel:"",title:"Building a brand that compounds over time",by:"Imani Jackson",note:"posted 3 hours ago",link:"#",likes:"12",comments:"33",photo:""},
-  {channel:"",title:"What fast-growing companies are doing differently this year",by:"Carlos Ramirez",note:"posted 3 hours ago",link:"#",likes:"87",comments:"12",photo:""}
+  {channel:"",title:"How to turn early traction into long-term growth",by:"Daniel Kim",link:"#",likes:"33",comments:"22"},
+  {channel:"",title:"The biggest mistakes startups make after product-market fit",by:"Melissa Emberson",link:"#",likes:"12",comments:"22"},
+  {channel:"",title:"Why Business Growth is your best growth strategy in 2026",by:"Robert Fox",link:"#",likes:"44",comments:"11"},
+  {channel:"",title:"Building a brand that compounds over time",by:"Imani Jackson",link:"#",likes:"12",comments:"33"},
+  {channel:"",title:"What fast-growing companies are doing differently this year",by:"Carlos Ramirez",link:"#",likes:"87",comments:"12"}
 ];
 
 const ICON_HEART='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.7 8 3.8 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.7 1.1-1.6 2.7-2.7 4.7-2.7 3.5 0 5.6 3.5 4.5 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/></svg>';
@@ -68,18 +62,11 @@ const COLORS=["#f2994a","#56ccf2","#eb5757","#27ae60","#9b51e0","#2f80ed","#d4a8
 
 const params=new URLSearchParams(location.search);
 const CHANNEL=(params.get("channel")||"").trim().toLowerCase();
-const HEADING=params.get("title");
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function initials(n){return (n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()}
 function colorFor(n){let h=0;for(const c of (n||"")) h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]}
 function safeLink(u){u=(u||"").trim();return /^https?:\/\//i.test(u)?u:"#"}
-// Google Drive "share" links -> direct image links, so staff can paste either.
-function photoUrl(u){
-  u=(u||"").trim(); if(!/^https?:\/\//i.test(u)) return "";
-  const m=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([\w-]+)/);
-  return m?`https://lh3.googleusercontent.com/d/${m[1]}=w200`:u;
-}
 
 // Small CSV reader (handles quotes, commas and line breaks inside cells)
 function parseCSV(t){
@@ -96,7 +83,7 @@ function parseCSV(t){
 }
 
 // Matches the sheet's column headings loosely, so renaming slightly doesn't break it.
-const COLS={show:/^show/i,order:/^order|^position|^#/i,channel:/^channel/i,title:/^(discussion|title|topic)/i,by:/^(posted by|author|by|name)/i,note:/^(note|subtitle|when|summary|line)/i,link:/^(link|url)/i,likes:/^like/i,comments:/^comment/i,photo:/^(photo|image|picture|avatar)/i};
+const COLS={show:/^show/i,order:/^order|^position|^#/i,channel:/^channel/i,title:/^(discussion|title|topic)/i,by:/^(posted by|author|by|name)/i,link:/^(link|url)/i,likes:/^like/i,comments:/^comment/i};
 
 function rowsFromSheet(csv){
   const [hdr,...body]=parseCSV(csv);
@@ -110,14 +97,11 @@ function rowsFromSheet(csv){
 }
 
 function render(items){
-  const head=document.getElementById("head");
-  if(HEADING) head.innerHTML='<span class="dot"></span>'+esc(HEADING);
   const list=document.getElementById("list");
   if(!items.length){list.innerHTML='<li class="msg" style="border:0">No highlights yet.</li>';return}
   list.innerHTML=items.map(it=>{
-    const p=photoUrl(it.photo);
-    const av=p?`<img src="${esc(p)}" alt="" onerror="this.parentNode.textContent='${esc(initials(it.by))}'">`:esc(initials(it.by));
-    const meta=[it.by,it.note].filter(Boolean).join(" · ");
+    const av=esc(initials(it.by));
+    const meta=it.by;
     const stats=(it.likes||it.comments)?`<div class="stats">
         ${it.likes?`<span class="stat">${ICON_HEART}${esc(it.likes)}</span>`:""}
         ${it.comments?`<span class="stat">${ICON_COMMENT}${esc(it.comments)}</span>`:""}
