@@ -122,7 +122,7 @@ function render(items){
         ${it.likes?`<span class="stat">${ICON_HEART}${esc(it.likes)}</span>`:""}
         ${it.comments?`<span class="stat">${ICON_COMMENT}${esc(it.comments)}</span>`:""}
       </div>`:"";
-    return `<li><a class="row" href="${esc(safeLink(it.link))}" target="_top" rel="noopener">
+    return `<li><a class="row" href="${esc(safeLink(it.link))}" target="_top" rel="noopener" title="${esc(it.title)}">
       <div class="avatar" style="background:${colorFor(it.by)}">${av}</div>
       <div class="text"><div class="title">${esc(it.title)}</div>${meta?`<div class="meta">${esc(meta)}</div>`:""}</div>
       ${stats}${ICON_GO}</a></li>`;
