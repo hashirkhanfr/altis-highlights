@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top Discussions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+  // SETTINGS (set once). SHEET_ID is the code in the Google Sheet's address:
+  // docs.google.com/spreadsheets/d/THIS_PART/edit. Leave it empty to show demo rows.
+  const SHEET_ID = "1XYS3Va-NVTHuiG-sfX9ueHNYm5j0uhwiTFrhQhps16s";
+  const TAB_NAME = "Highlights";
+</script>
+<style>
+  :root{
+    --text:#111418; --muted:#8a8f98; --line:#ececef; --hover:#fafafa;
+    --accent:#d4a80f;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#fff;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+  .head{display:flex;align-items:center;gap:8px;padding:14px 18px 10px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .head:empty{display:none}
+  .head .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+  ul{list-style:none}
+  li{border-top:1px solid var(--line)}
+  li:last-child{border-bottom:1px solid var(--line)}
+  a.row{display:flex;align-items:center;gap:16px;padding:14px 18px;text-decoration:none;color:inherit;transition:background .15s}
+  a.row:hover{background:var(--hover)}
+  a.row:hover .title{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#c9ccd2}
+  .avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-weight:600;font-size:15px;color:#fff}
+  .avatar img{width:100%;height:100%;object-fit:cover;display:block}
+  .text{flex:1;min-width:0}
+  .title{font-size:16px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .meta{font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stats{display:flex;align-items:center;gap:18px;color:#3c4048;font-size:14px;flex:0 0 auto}
+  .stat{display:flex;align-items:center;gap:6px;min-width:52px}
+  .stat svg{width:20px;height:20px}
+  .go{color:#b5b9c0;flex:0 0 auto;width:20px;height:20px}
+  .msg{padding:24px 18px;color:var(--muted);font-size:14px}
+  @media (max-width:520px){
+    a.row{gap:12px;padding:12px 14px}
+    .avatar{flex-basis:38px;width:38px;height:38px;font-size:13px}
+    .title{font-size:15px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .stats{gap:10px;font-size:13px}
+    .stat svg{width:17px;height:17px}
+    .go{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="head" id="head"></div>
+<ul id="list"><li class="msg" style="border:0">Loading…</li></ul>
+
+<script>
+const DEMO = [
+  {channel:"",title:"How to turn early traction into long-term growth",by:"Daniel Kim",note:"posted 1 hour ago",link:"#",likes:"33",comments:"22",photo:""},
+  {channel:"",title:"The biggest mistakes startups make after product-market fit",by:"Melissa Emberson",note:"posted 2 hours ago",link:"#",likes:"12",comments:"22",photo:""},
+  {channel:"",title:"Why Business Growth is your best growth strategy in 2026",by:"Robert Fox",note:"posted 2 hours ago",link:"#",likes:"44",comments:"11",photo:""},
+  {channel:"",title:"Building a brand that compounds over time",by:"Imani Jackson",note:"posted 3 hours ago",link:"#",likes:"12",comments:"33",photo:""},
+  {channel:"",title:"What fast-growing companies are doing differently this year",by:"Carlos Ramirez",note:"posted 3 hours ago",link:"#",likes:"87",comments:"12",photo:""}
+];
+
+const ICON_HEART='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.7 8 3.8 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.7 1.1-1.6 2.7-2.7 4.7-2.7 3.5 0 5.6 3.5 4.5 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/></svg>';
+const ICON_COMMENT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.8c4.8 0 8.5 3.4 8.5 7.6s-3.7 7.6-8.5 7.6c-1.2 0-2.3-.2-3.3-.6L4 19.8l1.3-3.9C4.2 14.6 3.5 13 3.5 11.4 3.5 7.2 7.2 3.8 12 3.8z"/></svg>';
+const ICON_GO='<svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+const COLORS=["#f2994a","#56ccf2","#eb5757","#27ae60","#9b51e0","#2f80ed","#d4a80f","#e05297","#219e8f"];
+
+const params=new URLSearchParams(location.search);
+const CHANNEL=(params.get("channel")||"").trim().toLowerCase();
+const HEADING=params.get("title");
+
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function initials(n){return (n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()}
+function colorFor(n){let h=0;for(const c of (n||"")) h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]}
+function safeLink(u){u=(u||"").trim();return /^https?:\/\//i.test(u)?u:"#"}
+// Google Drive "share" links -> direct image links, so staff can paste either.
+function photoUrl(u){
+  u=(u||"").trim(); if(!/^https?:\/\//i.test(u)) return "";
+  const m=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([\w-]+)/);
+  return m?`https://lh3.googleusercontent.com/d/${m[1]}=w200`:u;
+}
+
+// Small CSV reader (handles quotes, commas and line breaks inside cells)
+function parseCSV(t){
+  const rows=[];let row=[],f="",q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){ if(c=='"'){ if(t[i+1]=='"'){f+='"';i++} else q=false } else f+=c }
+    else if(c=='"') q=true;
+    else if(c==','){row.push(f);f=""}
+    else if(c=='\n'||c=='\r'){ if(c=='\r'&&t[i+1]=='\n') i++; row.push(f);rows.push(row);row=[];f="" }
+    else f+=c;
+  }
+  if(f!==""||row.length){row.push(f);rows.push(row)}
+  return rows;
+}
+
+// Matches the sheet's column headings loosely, so renaming slightly doesn't break it.
+const COLS={show:/^show/i,order:/^order|^position|^#/i,channel:/^channel/i,title:/^(discussion|title|topic)/i,by:/^(posted by|author|by|name)/i,note:/^(note|subtitle|when|summary|line)/i,link:/^(link|url)/i,likes:/^like/i,comments:/^comment/i,photo:/^(photo|image|picture|avatar)/i};
+
+function rowsFromSheet(csv){
+  const [hdr,...body]=parseCSV(csv);
+  const idx={};
+  hdr.forEach((h,i)=>{for(const k in COLS) if(idx[k]===undefined && COLS[k].test(h.trim())) idx[k]=i});
+  return body.map((r,n)=>{const o={_n:n};for(const k in COLS) o[k]=idx[k]!==undefined?(r[idx[k]]||"").trim():"";return o})
+    .filter(o=>o.title)
+    .filter(o=>!/^(no|n|false|hide|hidden)$/i.test(o.show))
+    .filter(o=>!CHANNEL || !o.channel || o.channel.toLowerCase()===CHANNEL)
+    .sort((a,b)=>(parseFloat(a.order)||1e9)-(parseFloat(b.order)||1e9)||a._n-b._n);
+}
+
+function render(items){
+  const head=document.getElementById("head");
+  if(HEADING) head.innerHTML='<span class="dot"></span>'+esc(HEADING);
+  const list=document.getElementById("list");
+  if(!items.length){list.innerHTML='<li class="msg" style="border:0">No highlights yet.</li>';return}
+  list.innerHTML=items.map(it=>{
+    const p=photoUrl(it.photo);
+    const av=p?`<img src="${esc(p)}" alt="" onerror="this.parentNode.textContent='${esc(initials(it.by))}'">`:esc(initials(it.by));
+    const meta=[it.by,it.note].filter(Boolean).join(" ");
+    const stats=(it.likes||it.comments)?`<div class="stats">
+        ${it.likes?`<span class="stat">${ICON_HEART}${esc(it.likes)}</span>`:""}
+        ${it.comments?`<span class="stat">${ICON_COMMENT}${esc(it.comments)}</span>`:""}
+      </div>`:"";
+    return `<li><a class="row" href="${esc(safeLink(it.link))}" target="_top" rel="noopener">
+      <div class="avatar" style="background:${colorFor(it.by)}">${av}</div>
+      <div class="text"><div class="title">${esc(it.title)}</div>${meta?`<div class="meta">${esc(meta)}</div>`:""}</div>
+      ${stats}${ICON_GO}</a></li>`;
+  }).join("");
+}
+
+async function load(){
+  if(!SHEET_ID){render(DEMO);return}
+  const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(TAB_NAME)}&_=${Date.now()}`;
+  try{
+    const r=await fetch(url,{cache:"no-store"});
+    if(!r.ok) throw 0;
+    render(rowsFromSheet(await r.text()));
+  }catch(e){
+    document.getElementById("list").innerHTML='<li class="msg" style="border:0">Couldn\'t load highlights. Check the sheet is shared as "Anyone with the link can view".</li>';
+  }
+}
+load();
+</script>
+</body>
+</html>
