@@ -30,7 +30,8 @@
   a.row{display:flex;align-items:center;gap:16px;padding:14px 18px;text-decoration:none;color:inherit;transition:background .15s}
   a.row:hover{background:var(--hover)}
   a.row:hover .title{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#c9ccd2}
-  .avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-weight:600;font-size:15px;color:#fff}
+  .avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-weight:600;font-size:15px;color:#fff;position:relative}
+  .avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
   .text{flex:1;min-width:0}
   .title{font-size:16px;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .meta{font-size:13px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -71,6 +72,12 @@ const params=new URLSearchParams(location.search);
 const CHANNEL=(params.get("channel")||"").trim().toLowerCase();
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+// Profile photos come straight from Heartbeat's image server. avatars.json maps
+// each member's name (lower case) to their photo file. Unknown names keep initials.
+const PHOTO_BASE="https://ik.imagekit.io/heartbeat/tr:w-120,h-120,cm-fo-face/";
+let AVATARS={};
+function norm(n){return String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ")}
+function photoFor(name){const f=AVATARS[norm(name)];return f?PHOTO_BASE+encodeURIComponent(f):""}
 function initials(n){return (n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()}
 function colorFor(n){let h=0;for(const c of (n||"")) h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]}
 function safeLink(u){u=(u||"").trim();return /^https?:\/\//i.test(u)?u:"#"}
@@ -107,7 +114,8 @@ function render(items){
   const list=document.getElementById("list");
   if(!items.length){list.innerHTML='<li class="msg" style="border:0">No highlights yet.</li>';return}
   list.innerHTML=items.map(it=>{
-    const av=esc(initials(it.by));
+    const p=photoFor(it.by);
+    const av=esc(initials(it.by))+(p?`<img src="${esc(p)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:"");
     const meta=it.by;
     const stats=(it.likes||it.comments)?`<div class="stats">
         ${it.likes?`<span class="stat">${ICON_HEART}${esc(it.likes)}</span>`:""}
@@ -120,13 +128,18 @@ function render(items){
   }).join("");
 }
 
+async function loadAvatars(){
+  try{const r=await fetch("avatars.json");const d=await r.json();for(const k in d) AVATARS[norm(k)]=d[k];}catch(e){}
+}
 async function load(){
+  const avatarsReady=loadAvatars();
   if(!SHEET_ID){render(DEMO);return}
   const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(TAB_NAME)}&_=${Date.now()}`;
   try{
     const r=await fetch(url,{cache:"no-store"});
     if(!r.ok) throw 0;
-    render(rowsFromSheet(await r.text()));
+    const csv=await r.text(); await avatarsReady;
+    render(rowsFromSheet(csv));
   }catch(e){
     document.getElementById("list").innerHTML='<li class="msg" style="border:0">Couldn\'t load highlights. Check the sheet is shared as "Anyone with the link can view".</li>';
   }
