@@ -10,7 +10,7 @@
   // SETTINGS (set once). SHEET_ID is the code in the Google Sheet's address:
   // docs.google.com/spreadsheets/d/THIS_PART/edit. Leave it empty to show demo rows.
   const SHEET_ID = "1e_hKE6C6JerRsJbC_ajj4hptbRf4wXmzcowm8weBAiE";
-  const TAB_NAME = "Highlights";
+  // Each channel has its own tab. The embed URL says which: ?tab=<tab id> (preferred) or ?channel=<tab name>.
 </script>
 <style>
   :root{
@@ -70,6 +70,8 @@ const COLORS=["#f2994a","#56ccf2","#eb5757","#27ae60","#9b51e0","#2f80ed","#d4a8
 
 const params=new URLSearchParams(location.search);
 const CHANNEL=(params.get("channel")||"").trim().toLowerCase();
+const TAB_ID=(params.get("tab")||"").trim();
+const TAB_NAME=(params.get("channel")||"General").trim();
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 // Profile photos come straight from Heartbeat's image server. avatars.json maps
@@ -134,7 +136,7 @@ async function loadAvatars(){
 async function load(){
   const avatarsReady=loadAvatars();
   if(!SHEET_ID){render(DEMO);return}
-  const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(TAB_NAME)}&_=${Date.now()}`;
+  const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&${/^\d+$/.test(TAB_ID)?"gid="+TAB_ID:"sheet="+encodeURIComponent(TAB_NAME)}&_=${Date.now()}`;
   try{
     const r=await fetch(url,{cache:"no-store"});
     if(!r.ok) throw 0;
