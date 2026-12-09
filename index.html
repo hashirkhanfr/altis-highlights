@@ -55,11 +55,16 @@
   html.phone .stats{gap:calc(var(--u)*10px);font-size:calc(var(--u)*13px)}
   html.phone .stat svg{width:calc(var(--u)*17px);height:calc(var(--u)*17px)}
   html.phone .go{display:none}
+  .hint{position:fixed;left:50%;bottom:calc(var(--u)*10px);transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--u)*6px);padding:calc(var(--u)*6px) calc(var(--u)*14px);border-radius:999px;background:rgba(17,20,24,.78);color:#fff;font-size:calc(var(--u)*13px);font-weight:500;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap}
+  .hint svg{width:calc(var(--u)*14px);height:calc(var(--u)*14px)}
+  .hint.on{opacity:1;animation:nudge 1.6s ease-in-out 3}
+  @keyframes nudge{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,calc(var(--u)*-4px))}}
 </style>
 </head>
 <body>
 <ul id="list"><li class="msg" style="border:0">Loading…</li></ul>
 <div class="fade" id="fade"></div>
+<div class="hint" id="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>Scroll for more</div>
 
 <script>
 const DEMO = [
@@ -79,6 +84,13 @@ const params=new URLSearchParams(location.search);
 const CHANNEL=(params.get("channel")||"").trim().toLowerCase();
 const TAB_ID=(params.get("tab")||"").trim();
 const TAB_NAME=(params.get("channel")||"General").trim();
+// Optional test switches (live posts use none of these):
+//   hint=1   show a "Scroll for more" label while more rows are below
+//   nav=blank|open  how links open inside Heartbeat's Android app (default: same frame as before)
+const HINT=params.get("hint")==="1";
+const NAV=(params.get("nav")||"").toLowerCase();
+const UA=navigator.userAgent||"";
+function inAndroidApp(){const iw=innerWidth,sw=(window.screen&&screen.width)||iw;return /Android/i.test(UA)&&(/; wv\)/.test(UA)||iw>sw*1.2)}
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 // Profile photos come straight from Heartbeat's image server. avatars.json maps
@@ -130,7 +142,7 @@ function render(items){
         ${it.likes?`<span class="stat">${ICON_HEART}${esc(it.likes)}</span>`:""}
         ${it.comments?`<span class="stat">${ICON_COMMENT}${esc(it.comments)}</span>`:""}
       </div>`:"";
-    return `<li><a class="row" href="${esc(safeLink(it.link))}" target="_top" rel="noopener" title="${esc(it.title)}">
+    return `<li><a class="row" href="${esc(safeLink(it.link))}" target="${(NAV==="blank"&&inAndroidApp())?"_blank":"_top"}" rel="noopener" title="${esc(it.title)}">
       <div class="avatar" style="background:${colorFor(it.by)}">${av}</div>
       <div class="text"><div class="title">${esc(it.title)}</div>${meta?`<div class="meta">${esc(meta)}</div>`:""}</div>
       ${stats}${ICON_GO}</a></li>`;
@@ -154,7 +166,8 @@ async function load(){
   }
 }
 // Fade at the bottom while there are more rows to scroll to
-function updateFade(){const d=document.documentElement;document.getElementById("fade").classList.toggle("on",d.scrollHeight-d.clientHeight-window.scrollY>4)}
+function updateFade(){const d=document.documentElement;const more=d.scrollHeight-d.clientHeight-window.scrollY>4;document.getElementById("fade").classList.toggle("on",more);if(HINT) document.getElementById("hint").classList.toggle("on",more)}
+if(NAV==="open") document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a.row");if(!a||!inAndroidApp()||a.getAttribute("href")==="#")return;e.preventDefault();window.open(a.href,"_blank")});
 addEventListener("scroll",updateFade,{passive:true});addEventListener("resize",updateFade);
 // Heartbeat's phone app shows embeds in a mini browser that lays the page out like a
 // desktop (~980px wide) and then shrinks it to the phone, so text comes out tiny.
@@ -163,7 +176,7 @@ function fitToPhone(){
   const iw=window.innerWidth, sw=(window.screen&&screen.width)||iw;
   const f=(iw>sw*1.2)?Math.min(iw/sw,3):1;
   document.documentElement.style.setProperty("--u",String(f)); document.documentElement.classList.toggle("phone",f>1);
-  if(params.has("debug")){let d=document.getElementById("dbg"); if(!d){d=document.createElement("div");d.id="dbg";d.style.cssText="font:11px monospace;color:#c00;padding:4px 18px";document.body.prepend(d);} d.textContent=`iw=${iw} ih=${window.innerHeight} sw=${sw} dpr=${window.devicePixelRatio} scale=${f.toFixed(2)}`;}
+  if(params.has("debug")){let d=document.getElementById("dbg"); if(!d){d=document.createElement("div");d.id="dbg";d.style.cssText="font:11px monospace;color:#c00;padding:4px 18px";document.body.prepend(d);} d.textContent=`iw=${iw} ih=${window.innerHeight} sw=${sw} dpr=${window.devicePixelRatio} scale=${f.toFixed(2)} ua=${UA.slice(0,90)}`;}
 }
 fitToPhone(); addEventListener("resize",fitToPhone);
 load().then(updateFade);
