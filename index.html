@@ -124,9 +124,14 @@ function rowsFromSheet(csv){
   const [hdr,...body]=parseCSV(csv);
   const idx={};
   hdr.forEach((h,i)=>{for(const k in COLS) if(idx[k]===undefined && COLS[k].test(h.trim())) idx[k]=i});
+  // If a heading was cleared or renamed by accident, fall back to the standard column order
+  // (A Show? | B Order | C Discussion title | D Posted by | E Link | F Likes | G Comments).
+  const POS={show:0,order:1,title:2,by:3,link:4,likes:5,comments:6};
+  const used=new Set(Object.values(idx));
+  for(const k in POS) if(idx[k]===undefined && !used.has(POS[k]) && (hdr[POS[k]]||"").trim()==="") idx[k]=POS[k];
   return body.map((r,n)=>{const o={_n:n};for(const k in COLS) o[k]=idx[k]!==undefined?(r[idx[k]]||"").trim():"";return o})
     .filter(o=>o.title)
-    .filter(o=>!/^(no|n|false|hide|hidden|skip)$/i.test(o.show))
+    .filter(o=>!/^(no|n|false|hide|hidden|skip|skipped)$/i.test(String(o.show).trim()))
     .filter(o=>!CHANNEL || !o.channel || o.channel.toLowerCase()===CHANNEL)
     .sort((a,b)=>(parseFloat(a.order)||1e9)-(parseFloat(b.order)||1e9)||a._n-b._n);
 }
