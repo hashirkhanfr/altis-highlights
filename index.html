@@ -38,6 +38,7 @@
   .meta{font-size:calc(var(--u)*13px);color:var(--muted);margin-top:calc(var(--u)*3px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .stats{display:flex;align-items:center;gap:calc(var(--u)*18px);color:#3c4048;font-size:calc(var(--u)*14px);flex:0 0 auto}
   .stat{display:flex;align-items:center;gap:calc(var(--u)*6px);min-width:calc(var(--u)*52px)}
+  .stat.ago{min-width:calc(var(--u)*78px)}
   .stat svg{width:calc(var(--u)*20px);height:calc(var(--u)*20px)}
   .go{color:#b5b9c0;flex:0 0 auto;width:calc(var(--u)*20px);height:calc(var(--u)*20px)}
   .msg{padding:calc(var(--u)*24px) calc(var(--u)*18px);color:var(--muted);font-size:calc(var(--u)*14px)}
@@ -76,6 +77,7 @@ const DEMO = [
 ];
 
 const ICON_HEART='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.7 8 3.8 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.7 1.1-1.6 2.7-2.7 4.7-2.7 3.5 0 5.6 3.5 4.5 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/></svg>';
+const ICON_CLOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
 const ICON_COMMENT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.8c4.8 0 8.5 3.4 8.5 7.6s-3.7 7.6-8.5 7.6c-1.2 0-2.3-.2-3.3-.6L4 19.8l1.3-3.9C4.2 14.6 3.5 13 3.5 11.4 3.5 7.2 7.2 3.8 12 3.8z"/></svg>';
 const ICON_GO='<svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 const COLORS=["#f2994a","#56ccf2","#eb5757","#27ae60","#9b51e0","#2f80ed","#d4a80f","#e05297","#219e8f"];
@@ -99,6 +101,27 @@ const PHOTO_BASE="https://ik.imagekit.io/heartbeat/tr:w-120,h-120,cm-fo-face/";
 let AVATARS={};
 function norm(n){return String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ")}
 function photoFor(name){const f=AVATARS[norm(name)];return f?PHOTO_BASE+encodeURIComponent(f):""}
+// "Last comment" column: a date, shown as time since (e.g. 3d ago). Accepts 2026-12-18 14:05,
+// ISO dates, 12/18/2026 14:05:00 and Google's Date(2026,11,18,14,5,0).
+function parseWhen(v){
+  v=String(v||"").trim(); if(!v) return null;
+  let m=v.match(/^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+)(?:,(\d+))?)?\)$/);
+  if(m) return new Date(Date.UTC(+m[1],+m[2],+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0)));
+  m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if(m) return new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0)));
+  m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if(m) return new Date(Date.UTC(+m[3],+m[1]-1,+m[2],+(m[4]||0),+(m[5]||0),+(m[6]||0)));
+  const t=Date.parse(v); return isNaN(t)?null:new Date(t);
+}
+function ago(d){
+  const s=Math.max(0,(Date.now()-d.getTime())/1000), m=s/60, h=m/60, dd=h/24;
+  if(m<60) return Math.max(1,Math.round(m))+"m ago";
+  if(h<24) return Math.round(h)+"h ago";
+  if(dd<7) return Math.round(dd)+"d ago";
+  if(dd<30) return Math.round(dd/7)+"w ago";
+  if(dd<365) return Math.max(1,Math.round(dd/30.4))+"mo ago";
+  return Math.round(dd/365)+"y ago";
+}
 function initials(n){return (n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()}
 function colorFor(n){let h=0;for(const c of (n||"")) h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]}
 function safeLink(u){u=(u||"").trim();return /^https?:\/\//i.test(u)?u:"#"}
@@ -118,7 +141,7 @@ function parseCSV(t){
 }
 
 // Matches the sheet's column headings loosely, so renaming slightly doesn't break it.
-const COLS={show:/^show/i,order:/^order|^position|^#/i,channel:/^channel/i,title:/^(discussion|title|topic)/i,by:/^(posted by|author|by|name)/i,link:/^(link|url)/i,likes:/^like/i,comments:/^comment/i};
+const COLS={show:/^show/i,order:/^order|^position|^#/i,channel:/^channel/i,title:/^(discussion|title|topic)/i,by:/^(posted by|author|by|name)/i,link:/^(link|url)/i,likes:/^like/i,last:/^last/i,comments:/^comment/i};
 
 function rowsFromSheet(csv){
   const [hdr,...body]=parseCSV(csv);
@@ -139,12 +162,14 @@ function rowsFromSheet(csv){
 function render(items){
   const list=document.getElementById("list");
   if(!items.length){list.innerHTML='<li class="msg" style="border:0">No highlights yet.</li>';return}
+  const anyLast=items.some(it=>parseWhen(it.last));
   list.innerHTML=items.map(it=>{
     const p=photoFor(it.by);
     const av=esc(initials(it.by))+(p?`<img src="${esc(p)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:"");
-    const meta=it.by;
-    const stats=(it.likes||it.comments)?`<div class="stats">
-        ${it.likes?`<span class="stat">${ICON_HEART}${esc(it.likes)}</span>`:""}
+    const meta=[it.by,it.channel].filter(Boolean).join(" · ");
+    const when=parseWhen(it.last);
+    const stats=(anyLast||it.likes||it.comments)?`<div class="stats">
+        ${when?`<span class="stat ago" title="Last comment ${esc(when.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}))}">${ICON_CLOCK}${esc(ago(when))}</span>`:anyLast?`<span class="stat ago"></span>`:(it.likes?`<span class="stat">${ICON_HEART}${esc(it.likes)}</span>`:"")}
         ${it.comments?`<span class="stat">${ICON_COMMENT}${esc(it.comments)}</span>`:""}
       </div>`:"";
     return `<li><a class="row" href="${esc(safeLink(it.link))}" target="${(NAV==="blank"&&inAndroidApp())?"_blank":"_top"}" rel="noopener" title="${esc(it.title)}">
