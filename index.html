@@ -124,7 +124,14 @@ function ago(d){
 }
 function initials(n){return (n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()}
 function colorFor(n){let h=0;for(const c of (n||"")) h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]}
-function safeLink(u){u=(u||"").trim();return /^https?:\/\//i.test(u)?u:"#"}
+function safeLink(u){u=(u||"").trim();if(!/^https?:\/\//i.test(u))return "#";return toHostDomain(u)}
+// Members can use Heartbeat on app.heartbeat.chat or on the community's own domain (altiscommunity.com),
+// and each needs its own sign-in. When the block is shown on the custom domain, send links there too.
+const HOST_REF=(()=>{try{return new URL(document.referrer).origin}catch(e){return ""}})();
+function toHostDomain(u){
+  if(!/^https:\/\/(www\.)?altiscommunity\.com$/i.test(HOST_REF)) return u;
+  return u.replace(/^https:\/\/app\.heartbeat\.chat\/altishecommunity\//i, HOST_REF+"/");
+}
 
 // Small CSV reader (handles quotes, commas and line breaks inside cells)
 function parseCSV(t){
