@@ -56,6 +56,25 @@
   html.phone .stats{gap:calc(var(--u)*10px);font-size:calc(var(--u)*13px)}
   html.phone .stat svg{width:calc(var(--u)*17px);height:calc(var(--u)*17px)}
   html.phone .go{display:none}
+  /* phone: summary gets the full row width; name and stats share the second line */
+  @media (max-width:520px){
+    a.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"av t t" "av m s";align-items:center;column-gap:calc(var(--u)*12px);row-gap:calc(var(--u)*4px)}
+    .avatar{grid-area:av}
+    .text{display:contents}
+    .title{grid-area:t}
+    .meta{grid-area:m;margin-top:0}
+    .stats{grid-area:s}
+    .stat{min-width:0}
+    .stat.ago{min-width:calc(var(--u)*62px)}
+  }
+  html.phone a.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"av t t" "av m s";align-items:center;column-gap:calc(var(--u)*12px);row-gap:calc(var(--u)*4px)}
+  html.phone .avatar{grid-area:av}
+  html.phone .text{display:contents}
+  html.phone .title{grid-area:t}
+  html.phone .meta{grid-area:m;margin-top:0}
+  html.phone .stats{grid-area:s}
+  html.phone .stat{min-width:0}
+  html.phone .stat.ago{min-width:calc(var(--u)*62px)}
   .hint{position:fixed;left:50%;bottom:calc(var(--u)*10px);transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--u)*6px);padding:calc(var(--u)*6px) calc(var(--u)*14px);border-radius:999px;background:rgba(17,20,24,.78);color:#fff;font-size:calc(var(--u)*13px);font-weight:500;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap}
   .hint svg{width:calc(var(--u)*14px);height:calc(var(--u)*14px)}
   .hint.on{opacity:1;animation:nudge 1.6s ease-in-out 3}
