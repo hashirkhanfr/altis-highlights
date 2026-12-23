@@ -148,7 +148,7 @@ function parseCSV(t){
 }
 
 // Matches the sheet's column headings loosely, so renaming slightly doesn't break it.
-const COLS={show:/^show/i,order:/^order|^position|^#/i,channel:/^channel/i,title:/^(discussion|title|topic)/i,by:/^(posted by|author|by|name)/i,link:/^(link|url)/i,likes:/^like/i,last:/^last/i,comments:/^comment/i};
+const COLS={show:/^show/i,order:/^order|^position|^#/i,channel:/^channel/i,title:/^(discussion|title|topic)/i,by:/^(posted by|author|by|name)/i,link:/^(link|url)/i,likes:/^(like|reaction)/i,last:/^last/i,posted:/^(posted on|date posted|started|created)/i,summary:/^(summary|preview|short)/i,comments:/^comment/i};
 
 function rowsFromSheet(csv){
   const [hdr,...body]=parseCSV(csv);
@@ -160,10 +160,22 @@ function rowsFromSheet(csv){
   const used=new Set(Object.values(idx));
   for(const k in POS) if(idx[k]===undefined && !used.has(POS[k]) && (hdr[POS[k]]||"").trim()==="") idx[k]=POS[k];
   return body.map((r,n)=>{const o={_n:n};for(const k in COLS) o[k]=idx[k]!==undefined?(r[idx[k]]||"").trim():"";return o})
-    .filter(o=>o.title)
+    .filter(o=>o.title||o.summary)
     .filter(o=>!/^(no|n|false|hide|hidden|skip|skipped)$/i.test(String(o.show).trim()))
     .filter(o=>!CHANNEL || !o.channel || o.channel.toLowerCase()===CHANNEL)
     .sort((a,b)=>(parseFloat(a.order)||1e9)-(parseFloat(b.order)||1e9)||a._n-b._n);
+}
+// Ranking when the tab has a "Last comment" column: fewest days since the last comment first
+// (a thread with no comments counts from the day it was posted), then most comments,
+// then most reactions (the Likes column, used for ranking only), then the sheet's Order.
+function rankRows(items){
+  if(!items.some(it=>parseWhen(it.last)||parseWhen(it.posted))) return items;
+  const now=Date.now(), DAY=86400000;
+  const days=it=>{const d=parseWhen(it.last)||parseWhen(it.posted);return d?Math.max(0,Math.floor((now-d.getTime())/DAY)):1e9};
+  const num=v=>parseFloat(String(v||"").replace(/[^\d.]/g,""))||0;
+  return items.map(it=>({it,d:days(it),c:num(it.comments),r:num(it.likes)}))
+    .sort((a,b)=>a.d-b.d||b.c-a.c||b.r-a.r||(parseFloat(a.it.order)||1e9)-(parseFloat(b.it.order)||1e9)||a.it._n-b.it._n)
+    .map(x=>x.it);
 }
 
 function render(items){
@@ -181,7 +193,7 @@ function render(items){
       </div>`:"";
     return `<li><a class="row" href="${esc(safeLink(it.link))}" target="${(NAV==="blank"&&inAndroidApp())?"_blank":"_top"}" rel="noopener" title="${esc(it.title)}">
       <div class="avatar" style="background:${colorFor(it.by)}">${av}</div>
-      <div class="text"><div class="title">${esc(it.title)}</div>${meta?`<div class="meta">${esc(meta)}</div>`:""}</div>
+      <div class="text"><div class="title">${esc(it.summary||it.title)}</div>${meta?`<div class="meta">${esc(meta)}</div>`:""}</div>
       ${stats}${ICON_GO}</a></li>`;
   }).join("");
 }
@@ -197,7 +209,7 @@ async function load(){
     const r=await fetch(url,{cache:"no-store"});
     if(!r.ok) throw 0;
     const csv=await r.text(); await avatarsReady;
-    render(rowsFromSheet(csv));
+    render(rankRows(rowsFromSheet(csv)));
   }catch(e){
     document.getElementById("list").innerHTML='<li class="msg" style="border:0">Couldn\'t load highlights. Check the sheet is shared as "Anyone with the link can view".</li>';
   }
